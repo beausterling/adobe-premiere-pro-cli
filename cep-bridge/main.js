@@ -18,7 +18,6 @@ function log(msg, cls) {
   entry.textContent = "[" + ts + "] " + msg;
   el.appendChild(entry);
   el.scrollTop = el.scrollHeight;
-  // Keep max 100 entries
   while (el.children.length > 100) el.removeChild(el.firstChild);
 }
 
@@ -29,11 +28,10 @@ function setStatus(state, text) {
   document.getElementById("statusText").textContent = text;
 }
 
-// ---- File I/O via Node.js (CEP has access to Node) ----
+// ---- File I/O via Node.js ----
 var fs = require("fs");
 var path = require("path");
-var os = require("os");
-tempDir = path.join(os.tmpdir(), "premiere-mcp-bridge");
+tempDir = "/tmp/premiere-mcp-bridge";
 
 function ensureDir(dir) {
   try {
@@ -51,7 +49,7 @@ function listCommandFiles() {
     var files = fs.readdirSync(tempDir);
     return files
       .filter(function (f) { return f.indexOf("cmd_") === 0 && f.indexOf(".jsx") > 0; })
-      .sort(); // process in order
+      .sort();
   } catch (e) {
     return [];
   }
@@ -81,15 +79,6 @@ function deleteFile(filePath) {
   } catch (e) {}
 }
 
-// ---- Script Execution ----
-function executeScript(script, callback) {
-  // Script is already wrapped in an IIFE by the MCP server's buildScript(),
-  // so we pass it directly to avoid double-wrapping.
-  cs.evalScript(script, function (result) {
-    callback(result);
-  });
-}
-
 // ---- Command Processing ----
 function processCommands() {
   var cmdFiles = listCommandFiles();
@@ -107,24 +96,19 @@ function processOneCommand(cmdFileName) {
     return;
   }
 
-  // Derive response filename: cmd_12345.jsx -> res_12345.json
   var id = cmdFileName.replace("cmd_", "").replace(".jsx", "");
   var resFilePath = path.join(tempDir, "res_" + id + ".json");
 
   log("Executing: " + cmdFileName + " (" + script.length + " chars)", "cmd");
-
-  // Delete the command file immediately to avoid re-processing
   deleteFile(cmdFilePath);
 
-  executeScript(script, function (result) {
+  cs.evalScript(script, function (result) {
     commandCount++;
     document.getElementById("cmdCount").textContent = commandCount;
 
     var response;
     try {
-      // ExtendScript returns a string; try to parse it as JSON
       if (result && result !== "undefined" && result !== "null") {
-        // Check if it's already valid JSON
         var parsed = JSON.parse(result);
         response = JSON.stringify(parsed);
       } else {
@@ -132,8 +116,7 @@ function processOneCommand(cmdFileName) {
       }
       log("Result: OK", "ok");
     } catch (e) {
-      // If result isn't JSON, wrap it
-      if (result && result.indexOf("Error") === 0) {
+      if (result && result.indexOf && result.indexOf("Error") === 0) {
         response = JSON.stringify({ success: false, error: result });
         log("Result: " + result, "err");
       } else {
@@ -162,10 +145,9 @@ function startBridge() {
   document.getElementById("btnStart").disabled = true;
   document.getElementById("btnStop").disabled = false;
 
-  // Verify Premiere Pro connection
   cs.evalScript("app.version", function (version) {
     if (version && version !== "undefined") {
-      log("Premiere Pro: " + version, "ok");
+      log("Premiere Pro v" + version, "ok");
     } else {
       log("Warning: Could not detect Premiere Pro version", "err");
     }
@@ -191,7 +173,6 @@ function stopBridge() {
 function saveTempDir() {
   tempDir = document.getElementById("tempDir").value.trim();
   log("Temp directory saved: " + tempDir);
-  // Persist via localStorage
   try {
     localStorage.setItem("mcp_bridge_temp_dir", tempDir);
   } catch (e) {}
@@ -199,10 +180,8 @@ function saveTempDir() {
 
 // ---- Init ----
 (function init() {
-  // Set the default temp dir in the input field
   document.getElementById("tempDir").value = tempDir;
 
-  // Restore saved temp dir
   try {
     var saved = localStorage.getItem("mcp_bridge_temp_dir");
     if (saved) {
@@ -214,7 +193,6 @@ function saveTempDir() {
   log("MCP Bridge CEP plugin loaded");
   setStatus("waiting", "Ready — click Start Bridge");
 
-  // Auto-start if temp dir exists
   if (fs.existsSync(tempDir)) {
     log("Temp directory exists, auto-starting...");
     setTimeout(startBridge, 500);

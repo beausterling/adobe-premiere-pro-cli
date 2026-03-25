@@ -20,7 +20,7 @@ from pathlib import Path
 
 TICKS_PER_SECOND = 254016000000
 
-DEFAULT_TEMP_DIR = os.path.join(tempfile.gettempdir(), "premiere-mcp-bridge")
+DEFAULT_TEMP_DIR = "/tmp/premiere-mcp-bridge"
 DEFAULT_TIMEOUT = 30.0
 POLL_INTERVAL = 0.1
 
@@ -161,12 +161,24 @@ function __jsonStringify(obj) {
   return String(obj);
 }
 
+function __writeResponse(jsonStr) {
+  var f = new File("__RESPONSE_PATH__");
+  f.encoding = "UTF-8";
+  f.open("w");
+  f.write(jsonStr);
+  f.close();
+}
+
 function __result(data) {
-  return __jsonStringify({ success: true, data: data });
+  var s = __jsonStringify({ success: true, data: data });
+  __writeResponse(s);
+  return s;
 }
 
 function __error(msg) {
-  return __jsonStringify({ success: false, error: String(msg) });
+  var s = __jsonStringify({ success: false, error: String(msg) });
+  __writeResponse(s);
+  return s;
 }
 """
 
@@ -184,15 +196,17 @@ def escape_for_extendscript(value: str) -> str:
 
 
 def build_script(code: str) -> str:
-    """Wrap user code in an IIFE with helpers prepended."""
+    """Wrap user code in an IIFE with helpers prepended.
+    Stores result in $.global.__mcp_result for CEP read-back."""
     return f"""{HELPERS}
-(function() {{
+$.global.__mcp_result = (function() {{
   try {{
     {code}
   }} catch(e) {{
     return __error(e.toString());
   }}
-}})();"""
+}})();
+$.global.__mcp_result;"""
 
 
 def _validate_script(script: str):
