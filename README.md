@@ -22,7 +22,7 @@ Built on the [premiere-pro-mcp](https://github.com/leancoderkavy/premiere-pro-mc
 
 ```bash
 git clone https://github.com/beausterling/adobe-premiere-pro-cli.git
-cd premiere-pro-cli
+cd adobe-premiere-pro-cli
 ./install.sh
 ```
 
